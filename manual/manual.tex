@@ -8,6 +8,9 @@
 \usepackage{listings}
 \usepackage{xcolor}
 \usepackage{amsmath}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{booktabs}
 
 \lstset{
 	language=Python,
@@ -29,9 +32,17 @@
 \begin{document}
 	\maketitle
 	
-	{\small
-		\tableofcontents
-	}
+\makeatletter
+\begingroup
+\fontsize{9}{11}\selectfont
+\setlength{\parskip}{0pt}
+\renewcommand{\l@section}[2]{%
+    \addvspace{4pt}%
+    \@dottedtocline{1}{0em}{1.8em}{\bfseries #1}{\bfseries #2}%
+}
+\tableofcontents
+\endgroup
+\makeatother
 	
 	\newpage
 	
@@ -51,10 +62,6 @@
 		\caption{\textbf{DNA2Graph.} The DNA2Graph pipeline consists of a Segmentation Module that generates an initial mask, followed by a graph-based Error Correction Module that refines it.}
 		\label{fig:pipeline}
 	\end{figure}
-	
-	\subsection{Supported Image Formats}
-	
-	DNA2Graph supports 8-bit and 16-bit grayscale images if TIFF format.
 	
 	\vspace{-0.08cm}
 	
@@ -173,13 +180,13 @@
 	
 	\textbf{Examples:}
 	\begin{itemize}
-		\item \textit{Disconnected components.} An endpoint $e$ and a node $v$ are spatially close (their Euclidean distance is within $d_e$) and belong to distinct connected componets (their shortest-path distance is $\infty$). An edge $(e, v)$ is added, merging the two components.
+		\item \textit{Disconnected components.} An endpoint $e$ and a node $v$ are spatially close (their Euclidean distance is within $d_e$) and belong to distinct connected components (their shortest-path distance is $\infty$). An edge $(e, v)$ is added, merging the two components.
 		\item \textit{Topologically close nodes.}  An endpoint $e$ and a node $v$ are spatially close (their Euclidean distance is within $d_e$) and topologically close (their shortest-path distance is within $d_g$). No edge is added.
 	\end{itemize}
 	
 	\subsubsection{Prune Short Cycles}
 	
-	The algorithm simplifies the spatial graph representation by iteratively contracting short cycles. At each iteration, it first computes a cycle basis and selects the cycles whose length is below a prescribed threshold. These short cycles are then processed one at the time, ensuring that overlapping cycles are not modified within the same iteration. Each cycle is replaced by a single node, whose spatial coordinates are defined as the centroid of the coordinates of its neighboring nodes. If a cycle has no neighboring nodes, it is simply removed. If replacing a cycle would introduce a node with excessively high degree, the entire component is considered unreliable and is discarded. 
+	The algorithm simplifies the spatial graph representation by iteratively contracting short cycles. At each iteration, it first computes a cycle basis and selects the cycles whose length is below a prescribed threshold. These short cycles are then processed one at a time, ensuring that overlapping cycles are not modified within the same iteration. Each cycle is replaced by a single node, whose spatial coordinates are defined as the centroid of the coordinates of its neighboring nodes. If a cycle has no neighboring nodes, it is simply removed. If replacing a cycle would introduce a node with excessively high degree, the entire component is considered unreliable and is discarded. 
 	
 	The procedure is repeated until no further contractions are possible or until a maximum number of iterations, specified as a parameter of the algorithm, is reached. The algorithm operates independently on each connected component, since different components may require a different number of iterations.
 	
@@ -357,7 +364,7 @@
 	
 	Once error correction is complete, the cleaned spatial graph representation is rendered back onto the pixel grid, yielding a binary segmentation mask that retains the improvements from graph-based repair. The conversion first rasterizes a line between the endpoints of every graph edge, producing intermediate pixels for long edges added during connectivity repair. It then applies a $5 \times 5$ dilation.
 	
-	\section{Trained Segmentation Piepeline (Beta)}
+	\section{Trained Segmentation Pipeline (Beta)}
 	
 	DNA2Graph includes an optional analysis mode that replaces its standard Segmentation Module (Section \ref{sec:segmentation}) with a custom CNN U-Net model (\texttt{Use Trained Segmentation Pipeline}). The U-Net was trained from scratch using segmentation masks generated automatically by DNA2Graph itself, without manual annotation. 
 	
@@ -368,6 +375,12 @@
 	
 	The trained segmentation pipeline is currently provided as a beta feature, and we recommend that most users employ
 	the standard segmentation pipeline for their analyses.
+	
+	\newpage
+	
+	\section{Supported Image Formats}
+	
+	DNA2Graph supports 8-bit and 16-bit grayscale images in TIFF format. The software was thoroughly tested on images acquired at pixel sizes of approximately 1.0–1.7 nm/pixel.  Large deviations from this range may require parameter re-tuning for optimal performance.
 	
 	\section{Length Measurement}
 	
@@ -385,6 +398,8 @@
 	\end{itemize}
 	
 	The component  / molecule label (non-linear, linear, or boundary) is stored as a group attribute.
+	
+	\newpage
 	
 	A molecule is reconstructed as a set of linear walks, i.e., coordinate sequences, by slicing \texttt{coords} according to \texttt{offsets}:
 	
@@ -404,8 +419,6 @@ def load_molecule(h5_grp):
 		
 	return seqs
 \end{lstlisting}
-
-\newpage
 	
 	Adjacency between walks is recovered by identifying sequences that share the same terminal coordinates:
 	
@@ -459,12 +472,86 @@ def render_walks(seqs):
 	return canvas
 	\end{lstlisting}
 	
-Note that this simple function is aimed for quick inspection and, differently from the rendering approach used internally by DNA2Graph (Section \ref{sec:g2m}), it does not add intermediate pixels along the long edges introduced by connectivity repair. As a result, the rendered molecule may display gaps even if the underlying graph is connceted.
+Note that this simple function is aimed for quick inspection and, differently from the rendering approach used internally by DNA2Graph (Section \ref{sec:g2m}), it does not add intermediate pixels along the long edges introduced by connectivity repair. As a result, the rendered molecule may display gaps even if the underlying graph is connected.
 
 \section{Cache}
 
 DNA2Graph caches the spatial graph representation generated immediately before the Prune Small Components step of the Error Correction Module. The graph is stored in Python pickle format as \texttt{.cached\_graph.pkl}, within a hidden \texttt{.cache} directory in the image output folder.
 
 This cache allows users to modify the parameters of the Prune Small Components and Repair Connectivity (II) steps without rerunning all preceding stages of the analysis. To perform a clean analysis without reusing previously cached data, enable the \texttt{Clean Cache} option.
+
+
+\clearpage
+\section{Default Parameters}
+
+\begingroup
+\raggedright
+The table reports the default parameters for the standard and trained pipelines, their purposes and units, and, in the Direction column, the adjustment that increases correction strength. Stronger correction can remove more noise but may also suppress finer molecular features or introduce spurious connections; weaker correction may preserve finer features while retaining more noise.
+
+\endgroup
+
+\begingroup
+\fontsize{10}{12}\selectfont
+\setlength{\tabcolsep}{4pt}
+\setlength{\LTcapwidth}{\linewidth}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{0pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr .422\linewidth-8pt\relax}>{\centering\arraybackslash}p{\dimexpr .13\linewidth-8pt\relax}>{\centering\arraybackslash}p{\dimexpr .115\linewidth-8pt\relax}>{\raggedright\arraybackslash}p{\dimexpr .20\linewidth-8pt\relax}>{\centering\arraybackslash}p{\dimexpr .133\linewidth-8pt\relax}@{}}
+\caption{Default parameters. In the Direction column, $\uparrow$ means increase the value, $\downarrow$ means decrease it.}\label{tab:default_parameters}\\[4pt]
+\toprule
+\midrule
+{\fontsize{9}{11}\selectfont\bfseries Parameter / purpose} & {\fontsize{9}{11}\selectfont\bfseries Standard} & {\fontsize{9}{11}\selectfont\bfseries Trained} & {\fontsize{9}{11}\selectfont\bfseries Unit} & {\fontsize{9}{11}\selectfont\bfseries Direction} \\
+\midrule
+\midrule
+\endfirsthead
+\multicolumn{5}{@{}l}{\small\itshape Table \thetable\ (continued)}\\[5pt]
+\toprule
+\midrule
+{\fontsize{9}{11}\selectfont\bfseries Parameter / purpose} & {\fontsize{9}{11}\selectfont\bfseries Standard} & {\fontsize{9}{11}\selectfont\bfseries Trained} & {\fontsize{9}{11}\selectfont\bfseries Unit} & {\fontsize{9}{11}\selectfont\bfseries Direction} \\
+\midrule
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r@{}}{\footnotesize\itshape Continued on next page}\\
+\endfoot
+\bottomrule
+\endlastfoot
+\multicolumn{5}{@{}l}{\bfseries Validity mask}\\[5pt]
+{\fontsize{9}{11}\selectfont \texttt{block\_\allowbreak size}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Neighborhood size for detecting uniform~regions\par} & 32 & 32 & pixels & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{tolerance}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Local intensity-range threshold relative to the global~range\par} & 0.02 & 0.02 & --- & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{safety\_\allowbreak margin}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Expansion distance around invalid~regions\par} & 200 & 200 & pixels & --- \\[7pt]
+\addlinespace[8pt]\midrule
+\multicolumn{5}{@{}l}{\bfseries Segmentation}\\[5pt]
+{\fontsize{9}{11}\selectfont \texttt{patch\_\allowbreak size}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Side length of processing~patches\par} & 1024 & 1024 & pixels & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{p}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Padding width around preprocessing~patches\par} & 3 & 3 & pixels & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{bilateral\_\allowbreak diameter}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Neighborhood diameter for bilateral~filtering\par} & 7 & --- & pixels & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{bilateral\_\allowbreak sigma\_\allowbreak color}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Intensity scale for bilateral~filtering\par} & 25 & --- & intensity levels (8-bit) & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{bilateral\_\allowbreak sigma\_\allowbreak space}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Spatial scale for bilateral~filtering\par} & 25 & --- & pixels & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{high\_\allowbreak boost\_\allowbreak radius}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Gaussian blur standard deviation for unsharp~masking\par} & 50 & --- & pixels & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{high\_\allowbreak boost\_\allowbreak amount}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Strength of detail~amplification\par} & 5 & --- & --- & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{hysteresis\_\allowbreak low\_\allowbreak pct}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Percentile defining the lower hysteresis~threshold\par} & 70 & --- & \% (percentile) & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{hysteresis\_\allowbreak high\_\allowbreak pct}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Percentile defining the upper hysteresis~threshold\par} & 80 & --- & \% (percentile) & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{min\_\allowbreak area\_\allowbreak 1}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Component area threshold before morphological~closing\par} & 500 & --- & pixels$^2$ & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{closure\_\allowbreak kernel\_\allowbreak size}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Side length of the morphological closing~kernel\par} & 5 & --- & pixels & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{min\_\allowbreak area\_\allowbreak 2}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Component area threshold after morphological~closing\par} & 1000 & --- & pixels$^2$ & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{batch\_\allowbreak size}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Number of patches per CNN inference~batch\par} & --- & 1 & patches per batch & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{overlap}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Overlap fraction between CNN inference~windows\par} & --- & 0.5 & --- & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{threshold}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Probability cutoff for binarizing CNN~predictions\par} & --- & 0.1 & --- & --- \\[7pt]
+\addlinespace[8pt]\midrule
+\multicolumn{5}{@{}l}{\bfseries Error correction}\\[5pt]
+{\fontsize{9}{11}\selectfont \texttt{batch\_\allowbreak size}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Number of connected components grouped for parallel~correction\par} & 32 & 32 & connected components per batch & --- \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{min\_\allowbreak cycle\_\allowbreak length}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Length threshold for contracting short~cycles\par} & 100 & 100 & graph steps (edges) & $\uparrow$ \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{min\_\allowbreak branch\_\allowbreak length}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Length threshold for pruning short~branches\par} & 150 & 150 & graph steps (edges) & $\uparrow$ \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{max\_\allowbreak thickness}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Thickness-radius threshold for removing non-structural~nodes\par} & 20 & --- & pixels (radius) & $\downarrow$ \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{structurality\_\allowbreak depth\_\allowbreak cutoff}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Traversal depth beyond which a stem is considered~structural\par} & 50 & --- & graph steps (edges) & $\uparrow$ \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{repair\_\allowbreak 1\_\allowbreak min\_\allowbreak graph\_\allowbreak distance}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Graph-distance threshold that repair I candidates must~exceed\par} & 200 & 200 & graph steps (edges) & $\downarrow$ \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{repair\_\allowbreak 1\_\allowbreak max\_\allowbreak euclidean\_\allowbreak distance}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Spatial search radius for connectivity repair~I\par} & 20 & 20 & pixels & $\uparrow$ \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{repair\_\allowbreak 2\_\allowbreak restrict\_\allowbreak to\_\allowbreak endpoints}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Restrict connectivity repair II to endpoint~pairs\par} & \texttt{true} & --- & Boolean & \texttt{false} \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{repair\_\allowbreak 2\_\allowbreak min\_\allowbreak graph\_\allowbreak distance}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Graph-distance threshold that repair II candidates must~exceed\par} & 500 & --- & graph steps (edges) & $\downarrow$ \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{repair\_\allowbreak 2\_\allowbreak max\_\allowbreak euclidean\_\allowbreak distance}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Spatial search radius for connectivity repair~II\par} & 75 & --- & pixels & $\uparrow$ \\[7pt]
+{\fontsize{9}{11}\selectfont \texttt{minimum\_\allowbreak bbox\_\allowbreak size}}\par\vspace{2pt} {\fontsize{8}{10}\selectfont\itshape \hyphenpenalty=10000\exhyphenpenalty=10000 Minimum largest bounding-box side required to retain a~component\par} & 200 & 200 & pixels & $\uparrow$ \\[7pt]
+\end{longtable}
+\endgroup
 
 \end{document}

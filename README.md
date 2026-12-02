@@ -6,6 +6,8 @@ DNA2Graph is an open-source image analysis tool for automated segmentation and c
 
 It provides both an intuitive graphical user interface for local use and a command-line interface for scalable execution on HPC systems.
 
+Read the full paper [here](https://www.biorxiv.org/content/10.64898/2026.08.05.742986v1). 
+
 For documentation, tutorials, and sample outputs, visit the [project website](https://federicochinello.com/DNA2Graph).
 
 <p align="center">
@@ -79,8 +81,4 @@ For help with DNA2Graph, contact the project maintainer at [federico.chinello@st
 
 ## Citation
 
-```text
-F. Chinello, M. Giannattasio, E. Zanella, F. Bruno, F. M. Buffa, and Y. Doksani.F
-DNA2Graph [Computer software]. Zenodo, 2026.
-https://doi.org/10.5281/zenodo.20413553
-```
+Chinello, F., Giannattasio, M., Zanella, E., Bruno, F., Buffa, F. M., and Doksani, Y. (2026). DNA2Graph enables automated identification of non-linear DNA molecules in electron microscopy. *bioRxiv* [Preprint]. https://doi.org/10.64898/2026.08.05.742986
